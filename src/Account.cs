@@ -35,6 +35,12 @@ public static class Account {
             new StringContent(JsonSerializer.Serialize(new {ticket}), Encoding.UTF8, "application/json"));
         
         var body = await answer.Content.ReadAsStringAsync();
+
+        // If you get a "remote-auth refused (400): {"captcha_key":["captcha-required"]}" error wait a few hours or set "token" directly to your real ds token
+        if (!answer.IsSuccessStatusCode)
+            throw new InvalidOperationException($"remote-auth refused ({(int)answer.StatusCode}): {body}");
+        if (!body.StartsWith('{')) throw new InvalidOperationException(body);
+
         using var login = JsonDocument.Parse(body);
         
         var encrypted = Convert.FromBase64String(login.RootElement.GetProperty("encrypted_token").GetString()!);
