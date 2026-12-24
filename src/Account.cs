@@ -35,10 +35,16 @@ public static class Account {
             new StringContent(JsonSerializer.Serialize(new {ticket}), Encoding.UTF8, "application/json"));
         
         var body = await answer.Content.ReadAsStringAsync();
+        if (!answer.IsSuccessStatusCode) {
+            // You can directly set the token variable to your real discord token to bypass the captcha
+            if (body.Contains("captcha-required")) {
+                throw new InvalidOperationException($"A captcha is required please wait a few hours and retry : {(int)answer.StatusCode}): {body}");
+            }
+            else {
+                throw new InvalidOperationException($"remote-auth refused ({(int)answer.StatusCode}): {body}");
+            }
+        }
 
-        // If you get a "remote-auth refused (400): {"captcha_key":["captcha-required"]}" error wait a few hours or set "token" directly to your real ds token
-        if (!answer.IsSuccessStatusCode)
-            throw new InvalidOperationException($"remote-auth refused ({(int)answer.StatusCode}): {body}");
         if (!body.StartsWith('{')) throw new InvalidOperationException(body);
 
         using var login = JsonDocument.Parse(body);
@@ -50,7 +56,7 @@ public static class Account {
     public static async Task<JsonObject> GetUserDataAsync(string token) {
         using var http = CreateClient(token);
 
-        // more data on : https://docs.discord.food/
+        // more data on: https://docs.discord.food/
         var UserData = new JsonObject {
             ["me"] = JsonNode.Parse(await http.GetStringAsync("users/@me")),
             ["guilds"] = JsonNode.Parse(await http.GetStringAsync("users/@me/guilds")),
